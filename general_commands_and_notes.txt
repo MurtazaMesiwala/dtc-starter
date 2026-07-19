@@ -1,0 +1,14 @@
+# When tabs in backend don't work and throw error
+    1. Admin dashboard threw "Failed to fetch dynamically imported module" on every tab click.
+    2. First guess: stale Vite dep cache in container. Cleared .vite cache + .medusa/client, restarted medusa_backend. Didn't fix it.
+    3. Checked container logs — no server errors, migrations fine. Server itself healthy.
+    4. Compared exact filename browser wanted vs what server actually had. Mismatch: server had tax-region-list-EEGLXJN4-YOW7C3D2.js, browser asked for ...-JHKVJMJZ.js. Confirmed via curl — 404.
+    5. Checked cache headers: Vite dep chunks served Cache-Control: max-age=31536000, immutable — 1yr browser cache.
+    6. Root cause: browser's cached admin JS bundle had old dep hash baked in from before container restart. Regular reload/hard refresh couldn't override immutable cache.
+    7. Fix: clear site data in browser (DevTools → Application → Clear storage), forcing fresh download of everything instead of reusing the stale immutable-cached bundle.
+
+    Real problem was browser cache, not server — container fix in step 2 was necessary but not sufficient.
+
+    docker exec medusa_backend rm -rf /server/apps/backend/node_modules/.vite /server/apps/backend/node_modules/.cache
+    docker exec medusa_backend rm -rf /server/apps/backend/.medusa/client
+    docker restart medusa_backend
